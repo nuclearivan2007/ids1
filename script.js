@@ -1,209 +1,65 @@
+var ukrLower = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя";
+var ukrUpper = "АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ";
+var latLower = "abcdefghijklmnopqrstuvwxyz";
+var latUpper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-const canvas = document.getElementById('lifeCanvas');
-const ctx = canvas.getContext('2d');
-
-let rows = 40;
-let cols = 40;
-let cellSize = canvas.width / cols;
-let grid = createEmptyGrid(rows, cols);
-
-let isRunning = false;       
-let timerId = null;        
-let generation = 0;          
-let isDrawing = false;       
-let drawState = 1;          
-
-function createEmptyGrid(r, c) {
-    return Array.from({ length: r }, () => Array(c).fill(0));
+function shiftCharInAlphabet(ch, alphabet, shift) {
+    var idx = alphabet.indexOf(ch);
+    if (idx === -1) {
+        return null;
+    }
+    var len = alphabet.length;
+    var newIdx = (idx + shift) % len;
+    if (newIdx < 0) {
+        newIdx += len;
+    }
+    return alphabet.charAt(newIdx);
 }
 
-function applySettings() {
-    stopSimulation();
-    const size = Math.max(10, Math.min(100, parseInt(document.getElementById('gridSize').value) || 40));
-    document.getElementById('gridSize').value = size;
-    rows = size;
-    cols = size;
-    cellSize = canvas.width / cols;
-    grid = createEmptyGrid(rows, cols);
-    generation = 0;
-    render();
-}
-
-function randomizeGrid() {
-    stopSimulation();
-    const density = Math.max(5, Math.min(90, parseInt(document.getElementById('density').value) || 30)) / 100;
-    for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-            grid[r][c] = Math.random() < density ? 1 : 0;
+function caesarProcess(text, shift) {
+    var result = "";
+    for (var i = 0; i < text.length; i++) {
+        var ch = text.charAt(i);
+        var resChar = shiftCharInAlphabet(ch, ukrLower, shift);
+        if (resChar === null) {
+            resChar = shiftCharInAlphabet(ch, ukrUpper, shift);
         }
-    }
-    generation = 0;
-    render();
-}
-
-function clearGrid() {
-    stopSimulation();
-    grid = createEmptyGrid(rows, cols);
-    generation = 0;
-    render();
-}
-
-function loadGlider() {
-    clearGrid();
-    if (rows >= 6 && cols >= 6) {
-        grid[1][2] = 1;
-        grid[2][3] = 1;
-        grid[3][1] = 1;
-        grid[3][2] = 1;
-        grid[3][3] = 1;
-    }
-    render();
-}
-
-function countNeighbors(r, c) {
-    const wrapMode = document.getElementById('wrapMode').value;
-    let count = 0;
-
-    for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-            if (dr === 0 && dc === 0) continue; 
-            let nr = r + dr;
-            let nc = c + dc;
-
-            if (wrapMode === 'torus') {
-                nr = (nr + rows) % rows;
-                nc = (nc + cols) % cols;
-                count += grid[nr][nc];
-            } else {
-                if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
-                    count += grid[nr][nc];
-                }
-            }
+        if (resChar === null) {
+            resChar = shiftCharInAlphabet(ch, latLower, shift);
         }
-    }
-    return count;
-}
-
-function computeNextGeneration() {
-    const nextGrid = createEmptyGrid(rows, cols);
-
-    for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-            const neighbors = countNeighbors(r, c);
-            const alive = grid[r][c] === 1;
-
-            if (alive && (neighbors === 2 || neighbors === 3)) {
-                nextGrid[r][c] = 1; 
-            } else if (!alive && neighbors === 3) {
-                nextGrid[r][c] = 1; 
-            } else {
-                nextGrid[r][c] = 0; 
+        if (resChar === null) {
+            resChar = shiftCharInAlphabet(ch, latUpper, shift);
         }
-    }
-
-    grid = nextGrid;
-    generation++;
-    render();
-}
-
-function stepOnce() {
-    stopSimulation();
-    computeNextGeneration();
-}
-
-function toggleSimulation() {
-    if (isRunning) {
-        stopSimulation();
-    } else {
-        startSimulation();
-    }
-}
-
-function startSimulation() {
-    if (isRunning) return;
-    isRunning = true;
-    const btn = document.getElementById('toggleBtn');
-    btn.textContent = 'Пауза';
-    btn.className = 'btn-stop';
-
-    const speed = Math.max(20, Math.min(1000, parseInt(document.getElementById('speed').value) || 120));
-    timerId = setInterval(computeNextGeneration, speed);
-}
-
-function stopSimulation() {
-    isRunning = false;
-    if (timerId !== null) {
-        clearInterval(timerId);
-        timerId = null;
-    }
-    const btn = document.getElementById('toggleBtn');
-    btn.textContent = 'Старт';
-    btn.className = 'btn-start';
-}
-
-function render() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    let aliveTotal = 0;
-
-    for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-            const x = c * cellSize;
-            const y = r * cellSize;
-
-            if (grid[r][c] === 1) {
-                aliveTotal++;
-                ctx.fillStyle = '#2ecc71';
-                ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
-            }
-
-            ctx.strokeStyle = '#1f2833';
-            ctx.strokeRect(x, y, cellSize, cellSize);
+        if (resChar === null) {
+            resChar = ch;
         }
+        result = result + resChar;
     }
-
-    document.getElementById('genCount').textContent = generation;
-    document.getElementById('aliveCount').textContent = aliveTotal;
+    return result;
 }
 
-function getCellFromMouse(event) {
-    const rect = canvas.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    const c = Math.floor(x / cellSize);
-    const r = Math.floor(y / cellSize);
-    if (r >= 0 && r < rows && c >= 0 && c < cols) {
-        return { r, c };
+function getShiftValue() {
+    var val = parseInt(document.getElementById("shiftKey").value, 10);
+    if (isNaN(val)) {
+        return 0;
     }
-    return null;
+    return val;
 }
 
-document.getElementById('applySizeBtn').addEventListener('click', applySettings);
-document.getElementById('toggleBtn').addEventListener('click', toggleSimulation);
-document.getElementById('stepBtn').addEventListener('click', stepOnce);
-document.getElementById('randomBtn').addEventListener('click', randomizeGrid);
-document.getElementById('gliderBtn').addEventListener('click', loadGlider);
-document.getElementById('clearBtn').addEventListener('click', clearGrid);
+function runEncrypt() {
+    var text = document.getElementById("inputText").value;
+    var shift = getShiftValue();
+    document.getElementById("outputText").value = caesarProcess(text, shift);
+}
 
-canvas.addEventListener('mousedown', (e) => {
-    const cell = getCellFromMouse(e);
-    if (!cell) return;
-    isDrawing = true;
-    drawState = grid[cell.r][cell.c] === 1 ? 0 : 1;
-    grid[cell.r][cell.c] = drawState;
-    render();
-});
+function runDecrypt() {
+    var text = document.getElementById("inputText").value;
+    var shift = getShiftValue();
+    document.getElementById("outputText").value = caesarProcess(text, -shift);
+}
 
-canvas.addEventListener('mousemove', (e) => {
-    if (!isDrawing) return;
-    const cell = getCellFromMouse(e);
-    if (!cell) return;
-    grid[cell.r][cell.c] = drawState;
-    render();
-});
-
-window.addEventListener('mouseup', () => {
-    isDrawing = false;
-});
-
-randomizeGrid();
+function clearFields() {
+    document.getElementById("inputText").value = "";
+    document.getElementById("outputText").value = "";
+    document.getElementById("shiftKey").value = "3";
 }
