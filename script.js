@@ -1,242 +1,209 @@
-var canvas = document.getElementById("lifeCanvas");
-var ctx = canvas.getContext("2d");
 
-// Функція-конструктор об'єкта ігрового поля "Життя"
-function LifeGame(rowsCount, colsCount, canvasWidth) {
-    this.rows = rowsCount;
-    this.cols = colsCount;
-    this.cellSize = canvasWidth / colsCount;
-    this.grid = this.createEmptyGrid();
-    this.generation = 0;
-    this.isRunning = false;
-    this.timerId = null;
+const canvas = document.getElementById('lifeCanvas');
+const ctx = canvas.getContext('2d');
+
+let rows = 40;
+let cols = 40;
+let cellSize = canvas.width / cols;
+let grid = createEmptyGrid(rows, cols);
+
+let isRunning = false;       
+let timerId = null;        
+let generation = 0;          
+let isDrawing = false;       
+let drawState = 1;          
+
+function createEmptyGrid(r, c) {
+    return Array.from({ length: r }, () => Array(c).fill(0));
 }
 
-LifeGame.prototype.createEmptyGrid = function () {
-    var arr = [];
-    for (var r = 0; r < this.rows; r++) {
-        arr[r] = [];
-        for (var c = 0; c < this.cols; c++) {
-            arr[r][c] = 0;
+function applySettings() {
+    stopSimulation();
+    const size = Math.max(10, Math.min(100, parseInt(document.getElementById('gridSize').value) || 40));
+    document.getElementById('gridSize').value = size;
+    rows = size;
+    cols = size;
+    cellSize = canvas.width / cols;
+    grid = createEmptyGrid(rows, cols);
+    generation = 0;
+    render();
+}
+
+function randomizeGrid() {
+    stopSimulation();
+    const density = Math.max(5, Math.min(90, parseInt(document.getElementById('density').value) || 30)) / 100;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            grid[r][c] = Math.random() < density ? 1 : 0;
         }
     }
-    return arr;
-};
+    generation = 0;
+    render();
+}
 
-LifeGame.prototype.setSize = function (newSize) {
-    this.stop();
-    this.rows = newSize;
-    this.cols = newSize;
-    this.cellSize = canvas.width / this.cols;
-    this.grid = this.createEmptyGrid();
-    this.generation = 0;
-    this.render();
-};
+function clearGrid() {
+    stopSimulation();
+    grid = createEmptyGrid(rows, cols);
+    generation = 0;
+    render();
+}
 
-LifeGame.prototype.randomize = function (densityPercent) {
-    this.stop();
-    var chance = densityPercent / 100;
-    this.grid = this.createEmptyGrid();
-
-    for (var r = 0; r < this.rows; r++) {
-        for (var c = 0; c < this.cols; c++) {
-            if (Math.random() < chance) {
-                this.grid[r][c] = 1;
-            }
-        }
+function loadGlider() {
+    clearGrid();
+    if (rows >= 6 && cols >= 6) {
+        grid[1][2] = 1;
+        grid[2][3] = 1;
+        grid[3][1] = 1;
+        grid[3][2] = 1;
+        grid[3][3] = 1;
     }
-    this.generation = 0;
-    this.render();
-};
+    render();
+}
 
-LifeGame.prototype.clear = function () {
-    this.stop();
-    this.grid = this.createEmptyGrid();
-    this.generation = 0;
-    this.render();
-};
+function countNeighbors(r, c) {
+    const wrapMode = document.getElementById('wrapMode').value;
+    let count = 0;
 
-LifeGame.prototype.loadGlider = function () {
-    this.clear();
-    if (this.rows >= 6 && this.cols >= 6) {
-        this.grid[1][2] = 1;
-        this.grid[2][3] = 1;
-        this.grid[3][1] = 1;
-        this.grid[3][2] = 1;
-        this.grid[3][3] = 1;
-    }
-    this.render();
-};
+    for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue; 
+            let nr = r + dr;
+            let nc = c + dc;
 
-LifeGame.prototype.countNeighbors = function (r, c, wrapMode) {
-    var count = 0;
-
-    for (var dr = -1; dr <= 1; dr++) {
-        for (var dc = -1; dc <= 1; dc++) {
-            if (dr === 0 && dc === 0) {
-                continue;
-            }
-            var nr = r + dr;
-            var nc = c + dc;
-
-            if (wrapMode === "torus") {
-                nr = (nr + this.rows) % this.rows;
-                nc = (nc + this.cols) % this.cols;
-                count += this.grid[nr][nc];
+            if (wrapMode === 'torus') {
+                nr = (nr + rows) % rows;
+                nc = (nc + cols) % cols;
+                count += grid[nr][nc];
             } else {
-                if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols) {
-                    count += this.grid[nr][nc];
+                if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                    count += grid[nr][nc];
                 }
             }
         }
     }
     return count;
-};
+}
 
-LifeGame.prototype.nextStep = function () {
-    var wrapMode = document.getElementById("wrapMode").value;
-    var nextGrid = this.createEmptyGrid();
+function computeNextGeneration() {
+    const nextGrid = createEmptyGrid(rows, cols);
 
-    for (var r = 0; r < this.rows; r++) {
-        for (var c = 0; c < this.cols; c++) {
-            var neighbors = this.countNeighbors(r, c, wrapMode);
-            var alive = this.grid[r][c] === 1;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const neighbors = countNeighbors(r, c);
+            const alive = grid[r][c] === 1;
 
             if (alive && (neighbors === 2 || neighbors === 3)) {
-                nextGrid[r][c] = 1;
+                nextGrid[r][c] = 1; 
             } else if (!alive && neighbors === 3) {
-                nextGrid[r][c] = 1;
+                nextGrid[r][c] = 1; 
             } else {
-                nextGrid[r][c] = 0;
-            }
+                nextGrid[r][c] = 0; 
         }
     }
 
-    this.grid = nextGrid;
-    this.generation++;
-    this.render();
-};
+    grid = nextGrid;
+    generation++;
+    render();
+}
 
-LifeGame.prototype.start = function (intervalMs) {
-    if (this.isRunning) {
-        return;
+function stepOnce() {
+    stopSimulation();
+    computeNextGeneration();
+}
+
+function toggleSimulation() {
+    if (isRunning) {
+        stopSimulation();
+    } else {
+        startSimulation();
     }
-    var self = this;
-    this.isRunning = true;
-    document.getElementById("toggleBtn").value = "Пауза";
-    this.timerId = setInterval(function () {
-        self.nextStep();
-    }, intervalMs);
-};
+}
 
-LifeGame.prototype.stop = function () {
-    this.isRunning = false;
-    if (this.timerId !== null) {
-        clearInterval(this.timerId);
-        this.timerId = null;
+function startSimulation() {
+    if (isRunning) return;
+    isRunning = true;
+    const btn = document.getElementById('toggleBtn');
+    btn.textContent = 'Пауза';
+    btn.className = 'btn-stop';
+
+    const speed = Math.max(20, Math.min(1000, parseInt(document.getElementById('speed').value) || 120));
+    timerId = setInterval(computeNextGeneration, speed);
+}
+
+function stopSimulation() {
+    isRunning = false;
+    if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
     }
-    document.getElementById("toggleBtn").value = "Старт";
-};
+    const btn = document.getElementById('toggleBtn');
+    btn.textContent = 'Старт';
+    btn.className = 'btn-start';
+}
 
-LifeGame.prototype.render = function () {
+function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    var aliveCount = 0;
+    let aliveTotal = 0;
 
-    for (var r = 0; r < this.rows; r++) {
-        for (var c = 0; c < this.cols; c++) {
-            var x = c * this.cellSize;
-            var y = r * this.cellSize;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const x = c * cellSize;
+            const y = r * cellSize;
 
-            if (this.grid[r][c] === 1) {
-                aliveCount++;
-                ctx.fillStyle = "#2e8b57";
-                ctx.fillRect(x + 1, y + 1, this.cellSize - 2, this.cellSize - 2);
+            if (grid[r][c] === 1) {
+                aliveTotal++;
+                ctx.fillStyle = '#2ecc71';
+                ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
             }
 
-            ctx.strokeStyle = "#dddddd";
-            ctx.strokeRect(x, y, this.cellSize, this.cellSize);
+            ctx.strokeStyle = '#1f2833';
+            ctx.strokeRect(x, y, cellSize, cellSize);
         }
     }
 
-    document.getElementById("genCount").innerHTML = this.generation;
-    document.getElementById("aliveCount").innerHTML = aliveCount;
-};
+    document.getElementById('genCount').textContent = generation;
+    document.getElementById('aliveCount').textContent = aliveTotal;
+}
 
-LifeGame.prototype.toggleCellAt = function (clientX, clientY, forcedState) {
-    var rect = canvas.getBoundingClientRect();
-    var x = clientX - rect.left;
-    var y = clientY - rect.top;
-    var c = Math.floor(x / this.cellSize);
-    var r = Math.floor(y / this.cellSize);
-
-    if (r >= 0 && r < this.rows && c >= 0 && c < this.cols) {
-        if (typeof forcedState === "undefined") {
-            this.grid[r][c] = this.grid[r][c] === 1 ? 0 : 1;
-        } else {
-            this.grid[r][c] = forcedState;
-        }
-        this.render();
-        return this.grid[r][c];
+function getCellFromMouse(event) {
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    const c = Math.floor(x / cellSize);
+    const r = Math.floor(y / cellSize);
+    if (r >= 0 && r < rows && c >= 0 && c < cols) {
+        return { r, c };
     }
     return null;
-};
-
-// Створення екземпляра гри через оператор new
-var game = new LifeGame(30, 30, canvas.width);
-var isDrawing = false;
-var drawState = 1;
-
-function applyGridSize() {
-    var size = parseInt(document.getElementById("gridSize").value, 10);
-    if (isNaN(size) || size < 10) {
-        size = 10;
-    }
-    if (size > 80) {
-        size = 80;
-    }
-    document.getElementById("gridSize").value = size;
-    game.setSize(size);
 }
 
-function runRandom() {
-    var density = parseInt(document.getElementById("density").value, 10);
-    if (isNaN(density) || density < 5) {
-        density = 30;
-    }
-    game.randomize(density);
-}
+document.getElementById('applySizeBtn').addEventListener('click', applySettings);
+document.getElementById('toggleBtn').addEventListener('click', toggleSimulation);
+document.getElementById('stepBtn').addEventListener('click', stepOnce);
+document.getElementById('randomBtn').addEventListener('click', randomizeGrid);
+document.getElementById('gliderBtn').addEventListener('click', loadGlider);
+document.getElementById('clearBtn').addEventListener('click', clearGrid);
 
-function togglePlay() {
-    if (game.isRunning) {
-        game.stop();
-    } else {
-        var speed = parseInt(document.getElementById("speed").value, 10);
-        if (isNaN(speed) || speed < 30) {
-            speed = 150;
-        }
-        game.start(speed);
-    }
-}
-
-window.onload = function () {
-    runRandom();
-};
-
-canvas.onmousedown = function (event) {
+canvas.addEventListener('mousedown', (e) => {
+    const cell = getCellFromMouse(e);
+    if (!cell) return;
     isDrawing = true;
-    var newState = game.toggleCellAt(event.clientX, event.clientY);
-    if (newState !== null) {
-        drawState = newState;
-    }
-};
+    drawState = grid[cell.r][cell.c] === 1 ? 0 : 1;
+    grid[cell.r][cell.c] = drawState;
+    render();
+});
 
-canvas.onmousemove = function (event) {
-    if (!isDrawing) {
-        return;
-    }
-    game.toggleCellAt(event.clientX, event.clientY, drawState);
-};
+canvas.addEventListener('mousemove', (e) => {
+    if (!isDrawing) return;
+    const cell = getCellFromMouse(e);
+    if (!cell) return;
+    grid[cell.r][cell.c] = drawState;
+    render();
+});
 
-window.onmouseup = function () {
+window.addEventListener('mouseup', () => {
     isDrawing = false;
-};
+});
+
+randomizeGrid();
+}

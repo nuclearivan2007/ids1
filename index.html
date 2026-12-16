@@ -2,48 +2,53 @@
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
-    <title>Гра Життя</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Гра «Життя» — Клітинний автомат</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h1>Гра «Життя»</h1>
+    <h1>Гра «Життя» </h1>
 
     <div class="controls">
-        <label>Розмір поля:
-            <input type="number" id="gridSize" value="30" min="10" max="80">
-        </label>
-        <input type="button" value="Застосувати" onclick="applyGridSize()">
+        <div class="control-group">
+            <label for="gridSize">Розмір поля:</label>
+            <input type="number" id="gridSize" min="10" max="100" value="40">
+            <button type="button" id="applySizeBtn" class="btn-secondary">Застосувати</button>
+        </div>
 
-        <label>Щільність (%):
-            <input type="number" id="density" value="30" min="5" max="90">
-        </label>
+        <div class="control-group">
+            <label for="density">Щільність (%):</label>
+            <input type="number" id="density" min="5" max="90" value="30">
+        </div>
 
-        <label>Інтервал (мс):
-            <input type="number" id="speed" value="150" min="30" max="1000">
-        </label>
+        <div class="control-group">
+            <label for="speed">Інтервал (мс):</label>
+            <input type="number" id="speed" min="20" max="1000" value="120">
+        </div>
 
-        <label>Краї:
+        <div class="control-group">
+            <label for="wrapMode">Краї поля:</label>
             <select id="wrapMode">
-                <option value="bounded">Обмежене</option>
-                <option value="torus">Замкнене</option>
+                <option value="torus">Замкнені (тор)</option>
+                <option value="bounded">Обмежені</option>
             </select>
-        </label>
+        </div>
 
-        <input type="button" id="toggleBtn" value="Старт" onclick="togglePlay()">
-        <input type="button" value="Крок" onclick="game.stop(); game.nextStep();">
-        <input type="button" value="Випадково" onclick="runRandom()">
-        <input type="button" value="Планер" onclick="game.loadGlider()">
-        <input type="button" value="Очистити" onclick="game.clear()">
+        <button type="button" id="toggleBtn" class="btn-start">Старт</button>
+        <button type="button" id="stepBtn" class="btn-secondary">Крок</button>
+        <button type="button" id="randomBtn">Випадково</button>
+        <button type="button" id="gliderBtn" class="btn-secondary">Планер</button>
+        <button type="button" id="clearBtn" class="btn-secondary">Очистити</button>
     </div>
 
     <div class="stats">
-        Покоління: <span id="genCount">0</span> |
-        Живих клітин: <span id="aliveCount">0</span>
+        <span>Покоління: <b id="genCount">0</b></span>
+        <span>Живих клітин: <b id="aliveCount">0</b></span>
     </div>
 
     <canvas id="lifeCanvas" width="600" height="600"></canvas>
 
-    <p class="hint">Клікніть або проведіть мишею по полю, щоб змінити стан клітини.</p>
+    <p class="hint">Натисніть або проведіть мишею по полю, щоб змінити стан клітин вручну.</p>
 
     <script src="script.js"></script>
 </body>
